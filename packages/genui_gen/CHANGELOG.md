@@ -1,3 +1,13 @@
+## 0.15.3
+
+- Accepts a2ui_core 0.10 and a2ui_flutter 0.6, released on 1 December, so 0.6
+  to 0.10 and 0.2 to 0.6 all work.
+- Fixes `GenUiClientFunction.async` and `GenUiClientFunction.streaming` on
+  a2ui_core 0.10, which no longer runs a function again when the value it
+  returned changes. A function that failed reported nothing. It is reported on
+  the surface again, as on the earlier versions.
+- A failure is reported once when several bindings share the answer.
+
 ## 0.15.2
 
 - Accepts a2ui_core 0.9 and a2ui_flutter 0.5, released on 23 November. Nothing
