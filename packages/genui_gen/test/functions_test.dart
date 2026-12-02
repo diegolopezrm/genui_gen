@@ -162,6 +162,51 @@ void main() {
       await surface.send([data('XX', path: '/code')]);
       expect(calls, ['XX', 'CO', 'XX']);
     });
+
+    testWidgets('reports a failure once when two bindings share the answer', (
+      tester,
+    ) async {
+      final surface = await TestSurface.pump(
+        tester,
+        testCatalog(functions: [lookup()]),
+        [
+          {
+            'id': 'root',
+            'component': 'Column',
+            'children': ['a', 'b'],
+          },
+          _textCalling('lookup', {'code': 'XX'}, id: 'a'),
+          _textCalling('lookup', {'code': 'XX'}, id: 'b'),
+        ],
+      );
+      pending['XX']!.completeError(StateError('No such code'));
+      await _deliver(tester);
+
+      expect(surface.errors, hasLength(1));
+      expect(calls, ['XX']);
+    });
+
+    testWidgets('drops a failure that arrives after the surface is gone', (
+      tester,
+    ) async {
+      final surface = await TestSurface.pump(
+        tester,
+        testCatalog(functions: [lookup()]),
+        [
+          _textCalling('lookup', {'code': 'XX'}),
+        ],
+      );
+      await surface.send([
+        {
+          'version': 'v0.9',
+          'deleteSurface': {'surfaceId': surfaceId},
+        },
+      ]);
+      pending['XX']!.completeError(StateError('No such code'));
+      await _deliver(tester);
+
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('a streaming function shows its latest event', (tester) async {
@@ -190,6 +235,34 @@ void main() {
     await _deliver(tester);
     expect(find.text('09:01'), findsOneWidget);
     expect(listens, 1);
+  });
+
+  testWidgets('a streaming function that fails clears its last event', (
+    tester,
+  ) async {
+    final controller = StreamController<Object?>();
+    addTearDown(controller.close);
+    final FunctionImplementation clock = GenUiClientFunction.streaming(
+      name: 'clock',
+      description: 'The time, as it changes.',
+      argumentSchema: S.object(properties: {}),
+      returnType: A2uiReturnType.string,
+      body: (args, context) => controller.stream,
+    );
+    final surface = await TestSurface.pump(
+      tester,
+      testCatalog(functions: [clock]),
+      [_textCalling('clock', {})],
+    );
+    controller.add('09:00');
+    await _deliver(tester);
+    expect(find.text('09:00'), findsOneWidget);
+
+    controller.addError(StateError('Offline'));
+    await _deliver(tester);
+    expect(find.text('09:00'), findsNothing);
+    expect(surface.errors, hasLength(1));
+    expect(surface.errors.single.message, contains('Offline'));
   });
 
   test('a function reaches the exported catalog document', () {

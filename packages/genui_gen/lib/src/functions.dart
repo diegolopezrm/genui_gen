@@ -69,7 +69,7 @@ class GenUiClientFunction extends FunctionImplementation {
     required super.argumentSchema,
     super.returnType,
     required GenUiAsyncFunctionBody body,
-  }) : _execute = _Answers((args, context, answer) {
+  }) : _execute = _Answers(name, (args, context, answer) {
          final Future<Object?> future = body(args, context);
          future.then(answer.complete, onError: answer.fail);
          return null;
@@ -88,7 +88,7 @@ class GenUiClientFunction extends FunctionImplementation {
     required super.argumentSchema,
     super.returnType,
     required GenUiStreamFunctionBody body,
-  }) : _execute = _Answers((args, context, answer) {
+  }) : _execute = _Answers(name, (args, context, answer) {
          final Stream<Object?> stream = body(args, context);
          return stream.listen(
            answer.complete,
@@ -128,34 +128,70 @@ typedef _Start =
 /// what lets the answer arrive without starting the call over, the way
 /// a2ui_core keeps one call to the agent per set of arguments.
 final class _Answers {
-  _Answers(this._start);
+  _Answers(this._name, this._start);
+
+  /// The name of the function, which a failure is reported under.
+  final String _name;
 
   final _Start _start;
 
   /// Least recently used first.
   final LinkedHashMap<String, _Answer> _byArguments = LinkedHashMap();
 
+  /// The failed answer that the next evaluation throws.
+  _Answer? _failing;
+
   Object? call(Map<String, Object?> args, DataContext context) {
+    if (_failing case final _Answer failed) _throwFailed(failed);
     final String key = _keyOf(args);
     final _Answer? existing = _byArguments.remove(key);
     if (existing != null) {
-      final Object? error = existing.error;
-      if (error != null) {
-        // Thrown once, so a2ui_core reports it the way it reports a
-        // synchronous throw; dropped, so the next evaluation starts over.
-        existing.cancel();
-        Error.throwWithStackTrace(error, existing.stackTrace!);
-      }
+      if (existing.error != null) _throwFailed(existing);
       _byArguments[key] = existing;
       return existing.value;
     }
-    final answer = _Answer();
+    final answer = _Answer((answer) => _report(answer, args, context));
     answer.subscription = _start(args, context, answer);
     _byArguments[key] = answer;
     while (_byArguments.length > GenUiClientFunction.maxAnswers) {
       _byArguments.remove(_byArguments.keys.first)!.cancel();
     }
     return answer.value;
+  }
+
+  /// Throws the error of [failed], once, so that a2ui_core reports it the way
+  /// it reports a synchronous throw. The answer is dropped, so the next
+  /// evaluation starts over.
+  Never _throwFailed(_Answer failed) {
+    _failing = null;
+    failed.reported = true;
+    _drop(failed);
+    Error.throwWithStackTrace(failed.error!, failed.stackTrace!);
+  }
+
+  void _drop(_Answer answer) {
+    _byArguments.removeWhere((_, other) => identical(other, answer));
+    answer.cancel();
+  }
+
+  /// Reports that [answer] failed, unless a2ui_core already did.
+  ///
+  /// a2ui_core before 0.10 runs the function again when the value it returned
+  /// changes, and [call] throws there. Later versions read the value on its
+  /// own, so nothing runs the function again, and the failure has to reach
+  /// a2ui_core through a call of its own, which [call] answers by throwing.
+  void _report(_Answer answer, Map<String, Object?> args, DataContext context) {
+    if (answer.reported) return;
+    _failing = answer;
+    try {
+      context.resolveDynamicValue({
+        context.atLeastV10 ? '@call' : 'call': _name,
+        'args': args,
+      });
+    } finally {
+      _failing = null;
+      _drop(answer);
+    }
   }
 
   /// The arguments as canonical JSON, so equal arguments share an answer
@@ -175,22 +211,27 @@ final class _Answers {
 
 /// The answer for one set of arguments.
 final class _Answer {
+  _Answer(this._onFail);
+
+  final void Function(_Answer answer) _onFail;
   final Signal<Object?> value = signal<Object?>(null);
   StreamSubscription<Object?>? subscription;
   Object? error;
   StackTrace? stackTrace;
+
+  /// Whether [error] has been thrown for a2ui_core to report.
+  bool reported = false;
 
   void complete(Object? result) => value.value = result;
 
   void fail(Object error, StackTrace stackTrace) {
     this.error = error;
     this.stackTrace = stackTrace;
-    // A value nothing else holds, so the signal changes and the computed
-    // reading it runs the function again, which throws the error.
-    value.value = _Failed();
+    // The value is gone with the error. a2ui_core before 0.10 runs the
+    // function again when this changes it, and [_Answers.call] throws.
+    value.value = null;
+    _onFail(this);
   }
 
   void cancel() => unawaited(subscription?.cancel());
 }
-
-final class _Failed {}
