@@ -1,3 +1,14 @@
+## 0.16.2
+
+- `redact` now covers actions and errors. It only blanked the data and the
+  messages that write it, so a button that sent the email to the agent left it
+  readable in the recording, and so did an error that quoted it. A recording
+  made with an earlier version may still have it, so check before sharing one.
+- A path in `redact` is read as a JSON Pointer. `/a~1b` is the key `a/b`, which
+  used to be kept, and `/` is all the data, which used to throw.
+- A message that deletes a redacted value is recorded as it came, not as one
+  that writes `[redacted]`.
+
 ## 0.16.1
 
 - Fixes generated components on a v1.0 catalog, where a value could not be
