@@ -186,6 +186,30 @@ void main() {
       expect(calls, ['XX']);
     });
 
+    testWidgets('reports a failure once through the function that uses it', (
+      tester,
+    ) async {
+      final surface = await TestSurface.pump(
+        tester,
+        testCatalog(functions: [lookup(), initials]),
+        [
+          _textCalling('initials', {
+            'name': {
+              'call': 'lookup',
+              'args': {'code': 'XX'},
+              'returnType': 'string',
+            },
+          }),
+        ],
+      );
+      pending['XX']!.completeError(StateError('No such code'));
+      await _deliver(tester);
+
+      expect(surface.errors, hasLength(1));
+      expect(surface.errors.single.message, contains('No such code'));
+      expect(calls, ['XX']);
+    });
+
     testWidgets('drops a failure that arrives after the surface is gone', (
       tester,
     ) async {

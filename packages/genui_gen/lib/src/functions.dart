@@ -127,10 +127,9 @@ typedef _Start = StreamSubscription<Object?>? Function(
 
 /// The answers of an asynchronous body, one per set of arguments.
 ///
-/// a2ui_core reads a function's value inside a computed signal that runs the
-/// function again whenever anything it read changes, including the signal the
-/// function returned. Handing back the same signal for the same arguments is
-/// what lets the answer arrive without starting the call over, the way
+/// a2ui_core runs a function once for each binding that calls it, and again
+/// whenever something it depends on changes. Handing back the same signal for
+/// the same arguments is what keeps the call from starting over, the way
 /// a2ui_core keeps one call to the agent per set of arguments.
 final class _Answers {
   _Answers(this._name, this._start);
@@ -143,15 +142,18 @@ final class _Answers {
   /// Least recently used first.
   final LinkedHashMap<String, _Answer> _byArguments = LinkedHashMap();
 
-  /// The failed answer that the next evaluation throws.
+  /// The failed answer that the next evaluation throws, while [_report] asks
+  /// for one.
   _Answer? _failing;
 
   Object? call(Map<String, Object?> args, DataContext context) {
-    if (_failing case final _Answer failed) _throwFailed(failed);
+    if (_failing case final _Answer failed) {
+      _failing = null;
+      Error.throwWithStackTrace(failed.error!, failed.stackTrace!);
+    }
     final String key = _keyOf(args);
     final _Answer? existing = _byArguments.remove(key);
     if (existing != null) {
-      if (existing.error != null) _throwFailed(existing);
       _byArguments[key] = existing;
       return existing.value;
     }
@@ -164,29 +166,19 @@ final class _Answers {
     return answer.value;
   }
 
-  /// Throws the error of [failed], once, so that a2ui_core reports it the way
-  /// it reports a synchronous throw. The answer is dropped, so the next
-  /// evaluation starts over.
-  Never _throwFailed(_Answer failed) {
-    _failing = null;
-    failed.reported = true;
-    _drop(failed);
-    Error.throwWithStackTrace(failed.error!, failed.stackTrace!);
-  }
-
   void _drop(_Answer answer) {
     _byArguments.removeWhere((_, other) => identical(other, answer));
     answer.cancel();
   }
 
-  /// Reports that [answer] failed, unless a2ui_core already did.
+  /// Drops [answer], so the next evaluation starts over, and reports its
+  /// error the way a2ui_core reports a synchronous throw.
   ///
-  /// a2ui_core before 0.10 runs the function again when the value it returned
-  /// changes, and [call] throws there. Later versions read the value on its
-  /// own, so nothing runs the function again, and the failure has to reach
-  /// a2ui_core through a call of its own, which [call] answers by throwing.
+  /// a2ui_core reads the value a function returned without running the
+  /// function again, so the error reaches it through a call of its own, which
+  /// [call] answers by throwing.
   void _report(_Answer answer, Map<String, Object?> args, DataContext context) {
-    if (answer.reported) return;
+    _drop(answer);
     _failing = answer;
     try {
       context.resolveDynamicValue({
@@ -195,7 +187,6 @@ final class _Answers {
       });
     } finally {
       _failing = null;
-      _drop(answer);
     }
   }
 
@@ -224,16 +215,12 @@ final class _Answer {
   Object? error;
   StackTrace? stackTrace;
 
-  /// Whether [error] has been thrown for a2ui_core to report.
-  bool reported = false;
-
   void complete(Object? result) => value.value = result;
 
   void fail(Object error, StackTrace stackTrace) {
     this.error = error;
     this.stackTrace = stackTrace;
-    // The value is gone with the error. a2ui_core before 0.10 runs the
-    // function again when this changes it, and [_Answers.call] throws.
+    // The value is gone with the error.
     value.value = null;
     _onFail(this);
   }
