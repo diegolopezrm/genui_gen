@@ -1,3 +1,8 @@
+## 0.14.1
+
+- The README installs genui_gen 0.16 and a2ui_flutter 0.8, and its widgets come
+  from `material_ui`. The code it generates is the same.
+
 ## 0.14.0
 
 - Generates for a2ui_flutter when the genui_gen the annotations come from is
