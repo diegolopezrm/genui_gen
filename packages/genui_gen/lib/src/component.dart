@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
+
+import 'protocol_version.dart';
 
 /// A [ComponentImplementation] generated from an annotated widget, with the
 /// examples the generator wrote for it.
@@ -20,6 +23,10 @@ class GenUiComponent extends ComponentImplementation {
   });
 
   /// The examples, each a JSON list of components with `root` first.
+  ///
+  /// A data binding and a function call are written as in v0.9, `path` and
+  /// `call`. The testing tools and [genUiExampleInstructions] turn them into
+  /// `@path` and `@call` for a v1.0 catalog.
   final List<String> examples;
 }
 
@@ -30,7 +37,16 @@ class GenUiComponent extends ComponentImplementation {
 /// any language reads them next to the schemas, which is where an example
 /// helps most: it shows the shape the schema only describes. Each example is
 /// written as compact JSON, so it costs the prompt as little as it can.
-String? genUiExampleInstructions(Iterable<ComponentImplementation> components) {
+///
+/// [protocolVersion] is the one of the catalog the instructions are for, which
+/// decides how the examples spell a data binding: `path`, or `@path` from v1.0
+/// on. Left out, or `null` as in a catalog that declares none, it is v0.9.
+String? genUiExampleInstructions(
+  Iterable<ComponentImplementation> components, {
+  A2uiProtocolVersion? protocolVersion,
+}) {
+  final A2uiProtocolVersion version =
+      protocolVersion ?? A2uiProtocolVersion.v0_9;
   final out = StringBuffer();
   for (final component in components) {
     if (component is! GenUiComponent) continue;
@@ -43,7 +59,7 @@ String? genUiExampleInstructions(Iterable<ComponentImplementation> components) {
       }
       out
         ..write('\n### ${component.name}\n\n```json\n')
-        ..write(jsonEncode(jsonDecode(example)))
+        ..write(jsonEncode(decodeExample(example, version)))
         ..write('\n```\n');
     }
   }

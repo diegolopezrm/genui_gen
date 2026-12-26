@@ -1,5 +1,7 @@
 import 'package:a2ui_core/a2ui_core.dart';
 
+import 'protocol_version.dart';
+
 /// The component id A2UI renders a surface from.
 const String genUiRootComponentId = 'root';
 
@@ -53,6 +55,10 @@ class GenUiSurfaceGraph {
     final rawPaths = <String, Set<String>>{};
 
     final dangling = <String, Set<String>>{};
+    final String binding = bindingKeyIn(
+      A2uiProtocolVersion.tryParse(surface.protocolVersion ?? '') ??
+          A2uiProtocolVersion.v0_9,
+    );
 
     for (final ComponentModel component in surface.componentsModel.values) {
       final found = <String>{};
@@ -63,6 +69,7 @@ class GenUiSurfaceGraph {
       // a string that matches one is the best evidence there is.
       _scan(
         component.properties,
+        binding,
         refs == null ? ids : const <String>{},
         found,
         paths,
@@ -289,6 +296,7 @@ class GenUiSurfaceGraph {
 
   static void _scan(
     Object? value,
+    String binding,
     Set<String> ids,
     Set<String> children,
     Set<String> paths,
@@ -307,16 +315,20 @@ class GenUiSurfaceGraph {
             // too: it watches it to know how many rows there are.
             paths.add(over);
           }
-        } else if (map['path'] case final String path) {
+        } else if (map[binding] case final String path) {
           paths.add(path);
         }
         for (final MapEntry<Object?, Object?> entry in map.entries) {
-          if (entry.key == 'componentId' || entry.key == 'path') continue;
-          _scan(entry.value, ids, children, paths, templates);
+          if (entry.key == 'componentId' ||
+              entry.key == 'path' ||
+              entry.key == binding) {
+            continue;
+          }
+          _scan(entry.value, binding, ids, children, paths, templates);
         }
       case final List<Object?> list:
         for (final Object? item in list) {
-          _scan(item, ids, children, paths, templates);
+          _scan(item, binding, ids, children, paths, templates);
         }
       case final String text:
         if (ids.contains(text)) children.add(text);

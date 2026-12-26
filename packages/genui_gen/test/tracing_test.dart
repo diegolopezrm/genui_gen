@@ -353,6 +353,38 @@ void main() {
       expect(user['name'], 'Ada');
     });
 
+    test('redact covers the data a v1.0 surface is created with', () {
+      final processor = MessageProcessor<ComponentImplementation>(
+        catalogs: [v1_0.basicCatalog().derive(catalogId: 'dev.dlsoft.trace')],
+        defaultVersion: A2uiProtocolVersion.v1_0,
+      );
+      addTearDown(processor.dispose);
+      final recorder = GenUiTraceRecorder.attach(
+        processor,
+        redact: const <String>['/user/email'],
+      );
+      addTearDown(recorder.dispose);
+      recorder.processMessages(<String, Object?>{
+        'version': '1.0',
+        'createSurface': {
+          'surfaceId': 's',
+          'catalogId': 'dev.dlsoft.trace',
+          'dataModel': {
+            'user': {'email': 'ada@example.com', 'name': 'Ada'},
+          },
+        },
+      });
+
+      final String file = recorder.build().encode();
+      expect(file, isNot(contains('ada@example.com')));
+      expect(file, contains('Ada'));
+      // Only the recording: the surface still has it.
+      expect(
+        processor.model.getSurface('s')!.dataModel.get('/user/email'),
+        'ada@example.com',
+      );
+    });
+
     test('redact follows a message that writes below the root', () {
       start(redact: const <String>['/user/email']);
       recorder.processMessages(

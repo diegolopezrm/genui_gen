@@ -196,6 +196,7 @@ Future<List<GenUiFuzzFinding>> genUiFuzz({
   int maxCasesPerComponent = 80,
   bool reportEmpty = false,
 }) async {
+  final A2uiProtocolVersion version = protocolVersionOf(catalog);
   final findings = <GenUiFuzzFinding>[];
   var surface = 0;
 
@@ -204,7 +205,7 @@ Future<List<GenUiFuzzFinding>> genUiFuzz({
     if (skip.contains(component.name)) continue;
     if (only.isNotEmpty && !only.contains(component.name)) continue;
 
-    final List<_Json>? example = _parseExample(component);
+    final List<_Json>? example = _parseExample(component, version);
     if (example == null) continue;
 
     final int rootIndex = example.indexWhere((c) => c['id'] == 'root');
@@ -236,7 +237,7 @@ Future<List<GenUiFuzzFinding>> genUiFuzz({
       continue;
     }
 
-    for (final _Case c in _casesFor(root).take(maxCasesPerComponent)) {
+    for (final _Case c in _casesFor(root, version).take(maxCasesPerComponent)) {
       final List<_Json> components = <_Json>[...example];
       components[index] = c.component;
 
@@ -307,7 +308,7 @@ class _Render {
 /// a property left out, a null, the wrong scalar, an empty or enormous list,
 /// a binding that resolves to nothing, a string longer than any layout
 /// expects. None of them is exotic; all of them arrive eventually.
-Iterable<_Case> _casesFor(_Json root) sync* {
+Iterable<_Case> _casesFor(_Json root, A2uiProtocolVersion version) sync* {
   final keys = root.keys.where((k) => k != 'id' && k != 'component').toList()
     ..sort();
 
@@ -321,7 +322,10 @@ Iterable<_Case> _casesFor(_Json root) sync* {
   for (final String key in keys) {
     yield _Case('without `$key`', _without(root, key));
     for (final _Value v in _values) {
-      yield _Case('`$key` as ${v.label}', _with(root, key, v.value));
+      yield _Case(
+        '`$key` as ${v.label}',
+        _with(root, key, spelledFor(v.value, version)),
+      );
     }
   }
 }
@@ -370,10 +374,13 @@ _Json _with(_Json root, String key, Object? value) => <String, Object?>{
 
 /// Parses the first example a component carries, or `null` when it has none
 /// that can be read as a list of components.
-List<_Json>? _parseExample(GenUiComponent component) {
+List<_Json>? _parseExample(
+  GenUiComponent component,
+  A2uiProtocolVersion version,
+) {
   for (final String example in component.examples) {
     try {
-      final Object? decoded = jsonDecode(example);
+      final Object? decoded = decodeExample(example, version);
       if (decoded is List && decoded.isNotEmpty) {
         return <_Json>[
           for (final Object? c in decoded)

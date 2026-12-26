@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:flutter/scheduler.dart';
@@ -89,8 +87,9 @@ class _GenUiExampleSurfaceState extends State<GenUiExampleSurface> {
       (action) => widget.onAction?.call(action),
     );
     final surfaceId = '${widget.component.name}-${widget.exampleIndex}';
-    final Object? components = jsonDecode(
+    final Object? components = decodeExample(
       widget.component.examples[widget.exampleIndex],
+      version,
     );
     _processor.processMessages(<Object?>[
       {
