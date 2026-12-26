@@ -27,14 +27,14 @@ model computes a value with rather than what it composes a surface out of.
 |---|---|
 | Dart SDK | `>=3.10.0 <4.0.0` |
 | `analyzer` | `>=10.0.0 <15.0.0` |
-| renderer | `a2ui_flutter` 0.2.x to 0.6.x, through `genui_gen` 0.15; `genui` 0.10.x, through `genui_gen` 0.14 |
+| renderer | `a2ui_flutter` 0.7.x and 0.8.x, through `genui_gen` 0.16; 0.2.x to 0.6.x, through `genui_gen` 0.15; `genui` 0.10.x, through `genui_gen` 0.14 |
 
 The generator is written against the parts of the analyzer element model that
 are stable across major versions, so a new `analyzer` release does not require
 a new release of this package unless it removes API the generator uses.
 
 It generates for the renderer the `genui_gen` it resolves is built on.
-genui_gen 0.15 declares next to its annotations that it is built on
+From 0.15, genui_gen declares next to its annotations that it is built on
 a2ui_flutter, and gets `GenUiComponent`s and `FunctionImplementation`s; an app
 still on genui_gen 0.14 keeps getting genui's `CatalogItem`s and
 `ClientFunction`s, unchanged. The rest of this README describes the
@@ -44,15 +44,16 @@ a2ui_flutter output.
 
 ```yaml
 dependencies:
-  a2ui_flutter: ^0.6.0
-  genui_gen: ^0.15.0
+  a2ui_flutter: ^0.8.0
+  genui_gen: ^0.16.0
+  material_ui: ^1.0.0
 
 dev_dependencies:
   build_runner: ^2.15.0
   genui_gen_builder: ^0.14.0
 ```
 
-Add `a2ui_core: ^0.10.0` as well once the app imports it, as rendering with a
+Add `a2ui_core: ^0.12.0` as well once the app imports it, as rendering with a
 `MessageProcessor` does. The generated part shares your file's imports and
 names `GenUiComponent`, `GenUiSchemas` and, for lists, maps and data classes,
 `S`; `genui_gen` exports all of them, so `json_schema_builder` is not a
@@ -83,8 +84,8 @@ to the source. One is needed only for the assembled catalog, which needs an id
 
 ```dart
 // lib/widgets/product_card.dart
-import 'package:flutter/material.dart';
 import 'package:genui_gen/genui_gen.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'product_card.genui.dart';
 
