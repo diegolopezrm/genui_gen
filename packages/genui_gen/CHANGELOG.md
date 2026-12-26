@@ -1,3 +1,19 @@
+## 0.16.1
+
+- Fixes generated components on a v1.0 catalog, where a value could not be
+  bound to a path or computed by a function. `{"@path": ...}` and
+  `{"@call": ...}` were rejected with `VALIDATION_FAILED`, and `{"path": ...}`,
+  which v1.0 no longer has, was accepted and drew an empty value. The first two
+  now work and the old one is rejected, also in a schema you write with
+  `GenUiSchemas`. v0.9 works as before, and there is nothing to regenerate.
+- `genUiExampleInstructions` takes a `protocolVersion`, so a v1.0 agent is
+  shown examples it can copy. The README has the catalog to use.
+- `GenUiExampleSurface`, `GenUiCatalogView` and `genUiFuzz` send the examples
+  in the version of the catalog, and `GenUiInspector`, `GenUiSurfaceGraph` and
+  `genUiCoverage` read v1.0 surfaces.
+- `redact` also covers the data a v1.0 surface is created with, which used to
+  reach the recording.
+
 ## 0.16.0
 
 - **Breaking:** for a2ui_flutter 0.7 and 0.8, with the a2ui_core 0.11 and 0.12
