@@ -268,11 +268,11 @@ class GenUiData {
 /// The callback itself is not a schema property — the model never supplies it.
 /// What the model supplies is the binding on [property], and the value is
 /// written back to that same path, so `{"value": {"path": "/form/notify"}}`
-/// makes `/form/notify` hold whatever the user chose. When the model sends a
-/// literal instead of a binding there is nowhere it named to write to, and the
-/// control is read-only, as a basic `CheckBox` with a literal value is: a
-/// nullable callback receives `null`, so the widget can show itself disabled,
-/// and a non-nullable one receives a callback that does nothing.
+/// (`@path` in v1.0) makes `/form/notify` hold whatever the user chose. When
+/// the model sends a literal instead of a binding there is nowhere it named to
+/// write to, and the control is read-only, as a basic `CheckBox` with a literal
+/// value is: a nullable callback receives `null`, so the widget can show itself
+/// disabled, and a non-nullable one receives a callback that does nothing.
 ///
 /// [property] must name another property of the same widget, and the
 /// callback's argument type must match it: `ValueChanged<bool>` writes to a
@@ -300,12 +300,13 @@ class GenUiWrites {
 ///
 /// A catalog has two halves. Components are what the agent composes a surface
 /// out of; functions are what it computes a value with, through the
-/// `{"call": ...}` form that any bound property already accepts. The basic
-/// catalog ships fourteen of them (`required`, `regex`, `length`, `numeric`,
-/// `email`, `formatString` and the rest), and an app that wants one of its own
-/// has to write a `FunctionImplementation` by hand: the name, the description,
-/// an `argumentSchema` spelled out in JSON schema, the return type, and an
-/// `execute` that digs each argument back out of a map and casts it.
+/// `{"call": ...}` form (`@call` in v1.0) that any bound property already
+/// accepts. The basic catalog ships fourteen of them (`required`, `regex`,
+/// `length`, `numeric`, `email`, `formatString` and the rest), and an app that
+/// wants one of its own has to write a `FunctionImplementation` by hand: the
+/// name, the description, an `argumentSchema` spelled out in JSON schema, the
+/// return type, and an `execute` that digs each argument back out of a map and
+/// casts it.
 ///
 /// That is the same drift this package removes from components, one half of
 /// the catalog over. The schema is written by hand beside the code that reads
@@ -343,7 +344,8 @@ class GenUiFunction {
   /// apart from another one is a function it will call wrongly.
   final String description;
 
-  /// The name the function is called by in `{"call": ...}`.
+  /// The name the function is called by in `{"call": ...}`, or
+  /// `{"@call": ...}` in v1.0.
   ///
   /// Defaults to the Dart function name.
   final String? name;

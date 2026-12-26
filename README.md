@@ -177,7 +177,9 @@ A2uiSurface(surface: processor.model.getSurface('main')!)
 The agent creates the surface with a `createSurface` message naming the
 catalog's id, here `com.example.shop`, then fills it with `updateComponents`
 and `updateDataModel`. Every message carries its protocol version
-(`"version": "v0.9"`), and the processor rejects one that does not.
+(`"version": "v0.9"`), and the processor rejects one that does not. For v1.0,
+where it is `"version": "1.0"`, compose the catalog as in
+[Registering every component at once](#registering-every-component-at-once).
 
 ### What gets generated
 
@@ -234,6 +236,10 @@ types (`DynamicString`, `DynamicNumber` and the rest). a2ui_core resolves it
 against the surface's data model before the builder runs, and rebuilds the
 widget when the value changes, so the builder only reads it. An action is the
 closure a2ui_core resolved for it, the same kind the basic `Button` calls.
+
+That is how v0.9 writes a binding and a call, and how this README does. v1.0
+writes them `{"@path": ...}` and `{"@call": ...}`, and the same schema takes
+them on a v1.0 catalog.
 
 `GenUiSchemas.component` adds the two properties every basic component takes,
 `accessibility` and `weight`, and closes the schema: a property the widget does
@@ -396,10 +402,30 @@ final catalog = basicCatalog().derive(
 );
 ```
 
-`basicCatalog` comes from `package:a2ui_flutter/v0_9/basic_catalog.dart` for
-protocol v0.9, or from `package:a2ui_flutter/basic_catalog.dart` for v1.0. The
-generated components render on either; a catalog derived from the v1.0 one
-takes v1.0 messages. Compose with `derive` rather than by hand:
+That is a v0.9 catalog. For v1.0, `basicCatalog` comes from
+`package:a2ui_flutter/basic_catalog.dart`. The generated components are the
+same on both, but v1.0 writes a data binding differently, so tell
+`genUiExampleInstructions` which version the examples are for:
+
+```dart
+import 'package:a2ui_flutter/basic_catalog.dart';
+import 'package:genui_gen/genui_gen.dart';
+
+import 'genui_catalog.g.dart';
+
+final basic = basicCatalog();
+final catalog = basic.derive(
+  catalogId: genUiCatalog.id,
+  addComponents: genUiCatalogItems,
+  addFunctions: genUiCatalogFunctions,
+  instructions: genUiExampleInstructions(
+    genUiCatalogItems,
+    protocolVersion: basic.protocolVersion,
+  ),
+);
+```
+
+Compose with `derive` rather than by hand:
 `CatalogImplementation(components: [...BasicComponents.all, ...])` drops the
 definitions the basic components refer to, and fails.
 
