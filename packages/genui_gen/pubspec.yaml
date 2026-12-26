@@ -12,18 +12,19 @@ topics:
   - ai
 
 environment:
-  sdk: ^3.10.0
-  flutter: ">=3.38.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 resolution: workspace
 
 dependencies:
-  a2ui_core: ">=0.6.0 <0.11.0"
-  a2ui_flutter: ">=0.2.0 <0.7.0"
+  a2ui_core: ">=0.11.0 <0.13.0"
+  a2ui_flutter: ">=0.7.0 <0.9.0"
   flutter:
     sdk: flutter
   json_schema_builder: ">=0.1.7 <0.2.0"
   logging: ">=1.2.0 <2.0.0"
+  material_ui: ">=1.0.0 <2.0.0"
   meta: ">=1.16.0 <2.0.0"
 
 dev_dependencies:

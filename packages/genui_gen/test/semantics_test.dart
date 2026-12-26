@@ -1,10 +1,9 @@
 import 'dart:io';
 
-// ignore: deprecated_member_use, until Flutter stable has package:material_ui.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui_gen/genui_gen.dart';
 import 'package:genui_gen/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A component whose example renders a labelled button and a line of text.
 final GenUiComponent _panel = GenUiComponent(

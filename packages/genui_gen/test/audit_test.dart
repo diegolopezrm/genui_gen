@@ -114,9 +114,8 @@ void main() {
     });
 
     test('describes itself as a table', () {
-      final description = genUiCatalogWeight(
-        catalogOf({'One': 'A.'}),
-      ).describe();
+      final description = genUiCatalogWeight(catalogOf({'One': 'A.'}))
+          .describe();
 
       expect(description, contains('characters in total'));
       expect(description, contains('One'));

@@ -16,9 +16,9 @@ import 'package:genui_gen/testing.dart';
 
 void main() {
   test('the catalog has not broken the agent', () {
-    final published =
-        jsonDecode(File('catalog.json').readAsStringSync())
-            as Map<String, Object?>;
+    final published = jsonDecode(
+      File('catalog.json').readAsStringSync(),
+    ) as Map<String, Object?>;
 
     final changes = genUiCatalogDiff(
       published,

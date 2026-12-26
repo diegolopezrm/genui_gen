@@ -59,9 +59,9 @@ final GenUiComponent statTileCatalogItem = GenUiComponent(
     trend:
         Trend.values.asNameMap()[props.string('trend')] ?? Trend.values.first,
     history:
-        genUiAsNumList(
-          props.value('history'),
-        )?.map((n) => n.toDouble()).toList() ??
+        genUiAsNumList(props.value('history'))
+            ?.map((n) => n.toDouble())
+            .toList() ??
         const <double>[],
   ),
 );
