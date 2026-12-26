@@ -21,7 +21,10 @@ final class _Probe {
         'tags': GenUiSchemas.stringList(),
         'values': GenUiSchemas.list(items: S.number()),
         'item': GenUiSchemas.object(
-          literal: S.object(properties: {'label': S.string()}),
+          literal: S.object(
+            properties: {'label': S.string()},
+            required: ['label'],
+          ),
         ),
         'child': GenUiSchemas.componentId(),
         'ids': GenUiSchemas.componentIdList(),
@@ -49,25 +52,72 @@ Map<String, Object?> _text(String id, Object? text) => {
   'text': text,
 };
 
+/// A value for each property of the [_Probe] that takes one.
+const Map<String, Object?> _values = {
+  'text': 'Hello',
+  'size': 'large',
+  'count': 3,
+  'on': true,
+  'tags': ['a', 'b'],
+  'values': [1, 2.5],
+  'item': {'label': 'Milk'},
+};
+
+/// What a v[version] surface answers to a [_Probe] with [properties], or null
+/// when it takes it.
+A2uiError? _rejection(
+  A2uiProtocolVersion version,
+  Map<String, Object?> properties,
+) {
+  final processor = MessageProcessor<ComponentImplementation>(
+    catalogs: [
+      testCatalog(components: [_Probe().implementation], version: version),
+    ],
+    defaultVersion: version,
+  );
+  addTearDown(processor.dispose);
+  try {
+    processor.processMessages(<Object?>[
+      {
+        'version': version.jsonValue,
+        'createSurface': {'surfaceId': surfaceId, 'catalogId': catalogId},
+      },
+      {
+        'version': version.jsonValue,
+        'updateComponents': {
+          'surfaceId': surfaceId,
+          'components': [
+            {'id': 'root', 'component': 'Probe', ...properties},
+          ],
+        },
+      },
+    ]);
+  } on A2uiError catch (error) {
+    return error;
+  }
+  return null;
+}
+
 void main() {
   testWidgets('each shape reaches the builder as what generated code reads', (
     tester,
   ) async {
+    final A2uiProtocolVersion version = protocolVersions.currentValue!;
     final probe = _Probe();
     final surface = await TestSurface.pump(
       tester,
-      testCatalog(components: [probe.implementation]),
+      testCatalog(components: [probe.implementation], version: version),
       [
         {
           'id': 'root',
           'component': 'Probe',
-          'text': {'path': '/text'},
+          'text': bound('/text', version),
           'size': 'large',
-          'count': {'path': '/count'},
+          'count': bound('/count', version),
           'on': true,
           'tags': ['a', 'b'],
-          'values': {'path': '/values'},
-          'item': {'path': '/item'},
+          'values': bound('/values', version),
+          'item': bound('/item', version),
           'child': 'single',
           'ids': ['first', 'second'],
           'rows': {'componentId': 'row', 'path': '/rows'},
@@ -76,12 +126,9 @@ void main() {
           },
           'checks': [
             {
-              'condition': {
-                'call': 'required',
-                'args': {
-                  'value': {'path': '/text'},
-                },
-              },
+              'condition': calling('required', {
+                'value': bound('/text', version),
+              }, version),
               'message': 'Say something.',
             },
           ],
@@ -89,7 +136,7 @@ void main() {
         _text('single', 'Single'),
         _text('first', 'First'),
         _text('second', 'Second'),
-        _text('row', {'path': 'name'}),
+        _text('row', bound('name', version)),
       ],
       initialData: {
         'text': 'Hello',
@@ -133,7 +180,109 @@ void main() {
     await surface.send([data('', path: '/text')]);
     expect(probe.props!.isValid, isFalse);
     expect(probe.props!.validationErrors, ['Say something.']);
-  });
+  }, variant: protocolVersions);
+
+  testWidgets('every value can be bound to a path', (tester) async {
+    final A2uiProtocolVersion version = protocolVersions.currentValue!;
+    final probe = _Probe();
+    await TestSurface.pump(
+      tester,
+      testCatalog(components: [probe.implementation], version: version),
+      [
+        {
+          'id': 'root',
+          'component': 'Probe',
+          for (final String name in _values.keys)
+            name: bound('/$name', version),
+        },
+      ],
+      initialData: _values,
+    );
+
+    for (final MapEntry(key: name, :value) in _values.entries) {
+      expect(probe.props!.value(name), value, reason: name);
+      expect(probe.props!.writable(name)?.path, '/$name', reason: name);
+    }
+  }, variant: protocolVersions);
+
+  testWidgets('a value can be computed, and so can what an action runs', (
+    tester,
+  ) async {
+    final A2uiProtocolVersion version = protocolVersions.currentValue!;
+    final probe = _Probe();
+    final ran = <Object?>[];
+    await TestSurface.pump(
+      tester,
+      testCatalog(
+        components: [probe.implementation],
+        functions: [
+          GenUiClientFunction(
+            name: 'note',
+            description: 'Keeps what it is given, and gives it back.',
+            argumentSchema: S.object(
+              properties: {'value': GenUiSchemas.string()},
+              required: ['value'],
+            ),
+            returnType: A2uiReturnType.string,
+            body: (args, context) {
+              ran.add(args['value']);
+              return args['value'];
+            },
+          ),
+        ],
+        version: version,
+      ),
+      [
+        {
+          'id': 'root',
+          'component': 'Probe',
+          for (final name in ['text', 'size'])
+            name: calling('note', {'value': bound('/$name', version)}, version),
+          'onTap': {
+            'functionCall': calling('note', {'value': 'tapped'}, version),
+          },
+        },
+      ],
+      initialData: _values,
+    );
+
+    expect(probe.props!.string('text'), 'Hello');
+    expect(probe.props!.string('size'), 'large');
+    await probe.props!.action('onTap')!();
+    expect(ran.last, 'tapped');
+  }, variant: protocolVersions);
+
+  // Taken for a plain object, a binding in the other version's spelling would
+  // draw as if the agent had sent nothing. Turned away, the agent hears of it.
+  for (final (A2uiProtocolVersion version, A2uiProtocolVersion other) in [
+    (A2uiProtocolVersion.v0_9, A2uiProtocolVersion.v1_0),
+    (A2uiProtocolVersion.v1_0, A2uiProtocolVersion.v0_9),
+  ]) {
+    test('v${version.semverValue} turns away the spelling of '
+        'v${other.semverValue}', () {
+      for (final String name in _values.keys) {
+        expect(
+          _rejection(version, {name: bound('/$name', other)}),
+          isA<A2uiValidationError>(),
+          reason: '$name bound to a path',
+        );
+        expect(
+          _rejection(version, {name: calling('formatString', {}, other)}),
+          isA<A2uiValidationError>(),
+          reason: '$name computed',
+        );
+      }
+    });
+
+    test('v${version.semverValue} takes a call to a function the catalog '
+        'lacks', () {
+      // a2ui_core reports it when it runs, and draws the rest of the surface.
+      expect(
+        _rejection(version, {'text': calling('nobodyHasThis', {}, version)}),
+        isNull,
+      );
+    });
+  }
 
   test('a description replaces the shared one and keeps the marker', () {
     final Map<String, Object?> value = GenUiSchemas.string(

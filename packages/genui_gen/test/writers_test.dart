@@ -1,3 +1,4 @@
+import 'package:a2ui_core/a2ui_core.dart' show A2uiProtocolVersion;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui_gen/genui_gen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,8 +86,9 @@ final ComponentImplementation _labelled = ComponentImplementation(
   },
 );
 
-CatalogImplementation _catalog() =>
-    testCatalog(components: [_toggle, _sizer, _labelled]);
+CatalogImplementation _catalog([
+  A2uiProtocolVersion version = A2uiProtocolVersion.v0_9,
+]) => testCatalog(components: [_toggle, _sizer, _labelled], version: version);
 
 Switch _switch(WidgetTester tester) =>
     tester.widget<Switch>(find.byType(Switch));
@@ -94,15 +96,12 @@ Switch _switch(WidgetTester tester) =>
 void main() {
   group('genUiWriter', () {
     testWidgets('writes to the path the property is bound to', (tester) async {
+      final A2uiProtocolVersion version = protocolVersions.currentValue!;
       final surface = await TestSurface.pump(
         tester,
-        _catalog(),
+        _catalog(version),
         [
-          {
-            'id': 'root',
-            'component': 'Toggle',
-            'value': {'path': '/on'},
-          },
+          {'id': 'root', 'component': 'Toggle', 'value': bound('/on', version)},
         ],
         initialData: {'on': false},
       );
@@ -111,7 +110,7 @@ void main() {
       await tester.pump();
       expect(surface.read('/on'), isTrue);
       expect(_switch(tester).value, isTrue);
-    });
+    }, variant: protocolVersions);
 
     testWidgets('gives nothing to write with for a literal', (tester) async {
       await TestSurface.pump(tester, _catalog(), [
