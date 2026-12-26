@@ -1,7 +1,6 @@
-// ignore: deprecated_member_use, until Flutter stable has package:material_ui.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui_gen/genui_gen.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/surface.dart';
 

@@ -41,9 +41,8 @@ class GenUiTraceRecorder {
     this.processor, {
     this.catalogId,
     List<String> redact = const <String>[],
-    Map<String, Object?> notes = const <String, Object?>{},
-  }) : _redact = redact.map(_segmentsOf).toList(),
-       _notes = notes {
+    this._notes = const <String, Object?>{},
+  }) : _redact = redact.map(_segmentsOf).toList() {
     final SurfaceGroupModel<ComponentImplementation> group = processor.model;
     _subscriptions
       ..add(group.onAction.subscribe(_recordAction))

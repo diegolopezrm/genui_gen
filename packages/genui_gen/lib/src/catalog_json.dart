@@ -56,6 +56,5 @@ String genUiCatalogJsonString(
   String? title,
   String? description,
   String indent = '  ',
-}) => JsonEncoder.withIndent(
-  indent,
-).convert(genUiCatalogJson(catalog, title: title, description: description));
+}) => JsonEncoder.withIndent(indent)
+    .convert(genUiCatalogJson(catalog, title: title, description: description));

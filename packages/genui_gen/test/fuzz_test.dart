@@ -1,8 +1,7 @@
-// ignore: deprecated_member_use, until Flutter stable has package:material_ui.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui_gen/genui_gen.dart';
 import 'package:genui_gen/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A component that casts what the agent sent, which is what the fuzzer is
 /// for: fine with its own example, and fatal on a binding that resolves to

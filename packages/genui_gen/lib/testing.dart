@@ -16,7 +16,7 @@
 /// import 'dart:io';
 ///
 /// import 'package:a2ui_flutter/v0_9/basic_catalog.dart';
-/// import 'package:flutter/material.dart';
+/// import 'package:material_ui/material_ui.dart';
 /// import 'package:flutter_test/flutter_test.dart';
 /// import 'package:genui_gen/genui_gen.dart';
 /// import 'package:genui_gen/testing.dart';

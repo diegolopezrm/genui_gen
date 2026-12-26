@@ -6,16 +6,17 @@ description: The smallest complete genui_gen setup, shown on pub.dev's Example t
 publish_to: none
 
 environment:
-  sdk: ^3.10.0
-  flutter: ">=3.38.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 resolution: workspace
 
 dependencies:
   flutter:
     sdk: flutter
-  a2ui_flutter: ^0.6.0
+  a2ui_flutter: ^0.8.0
   genui_gen: ^0.15.0
+  material_ui: ^1.0.0
 
 dev_dependencies:
   build_runner: ^2.15.0

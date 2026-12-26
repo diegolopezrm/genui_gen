@@ -5,16 +5,22 @@ import 'dart:convert';
 import 'package:a2ui_core/a2ui_core.dart';
 
 /// The body of a synchronous catalog function.
-typedef GenUiFunctionBody =
-    Object? Function(Map<String, Object?> args, DataContext context);
+typedef GenUiFunctionBody = Object? Function(
+  Map<String, Object?> args,
+  DataContext context,
+);
 
 /// The body of a catalog function that answers once, later.
-typedef GenUiAsyncFunctionBody =
-    Future<Object?> Function(Map<String, Object?> args, DataContext context);
+typedef GenUiAsyncFunctionBody = Future<Object?> Function(
+  Map<String, Object?> args,
+  DataContext context,
+);
 
 /// The body of a catalog function that keeps answering.
-typedef GenUiStreamFunctionBody =
-    Stream<Object?> Function(Map<String, Object?> args, DataContext context);
+typedef GenUiStreamFunctionBody = Stream<Object?> Function(
+  Map<String, Object?> args,
+  DataContext context,
+);
 
 /// A [FunctionImplementation] whose schema and argument handling are
 /// generated.
@@ -113,12 +119,11 @@ class GenUiClientFunction extends FunctionImplementation {
 
 /// Starts the answer for one set of arguments, returning the subscription to
 /// cancel when the answer is dropped, if there is one.
-typedef _Start =
-    StreamSubscription<Object?>? Function(
-      Map<String, Object?> args,
-      DataContext context,
-      _Answer answer,
-    );
+typedef _Start = StreamSubscription<Object?>? Function(
+  Map<String, Object?> args,
+  DataContext context,
+  _Answer answer,
+);
 
 /// The answers of an asynchronous body, one per set of arguments.
 ///

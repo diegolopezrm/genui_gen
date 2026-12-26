@@ -32,14 +32,13 @@ const String genUiRowWildcard = '*';
 class GenUiSurfaceGraph {
   GenUiSurfaceGraph._({
     required this.surface,
-    required Map<String, Set<String>> children,
-    required Map<String, Set<String>> boundPaths,
+    required this._children,
+    required this._boundPaths,
     required this.order,
     required this.unreachable,
     required this.cyclic,
     required this.dangling,
-  }) : _children = children,
-       _boundPaths = boundPaths;
+  });
 
   /// Reads the graph out of [surface].
   factory GenUiSurfaceGraph.of(SurfaceModel<ComponentApi> surface) {
