@@ -2,6 +2,7 @@ import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:flutter/foundation.dart';
 
+import 'redaction.dart';
 import 'trace.dart';
 
 /// Records a session so it can be replayed later.
@@ -33,16 +34,26 @@ import 'trace.dart';
 class GenUiTraceRecorder {
   /// Creates a recorder attached to [processor].
   ///
-  /// [redact] lists JSON Pointer paths whose values never reach the file.
+  /// [redact] lists JSON Pointer paths whose values never reach the file, be
+  /// it in the data, in a message or in what an action or an error says.
   /// Recording a session records what the user typed, so a field holding an
   /// email or a card number has to be named here before the first recording,
   /// not after the first leak.
+  ///
+  /// An action loses whatever its definition reads from such a path, even if
+  /// a function made something else of it. An error, and what a component
+  /// written by hand sends, are searched for the values as the data had them,
+  /// so one sent cut or reformatted stays.
+  ///
+  /// What the agent writes itself is kept as it is. If it copies the value to
+  /// another path, name that path too; if it repeats it in a label, have it
+  /// bind the label instead.
   GenUiTraceRecorder.attach(
     this.processor, {
     this.catalogId,
     List<String> redact = const <String>[],
     this._notes = const <String, Object?>{},
-  }) : _redact = redact.map(_segmentsOf).toList() {
+  }) : _redaction = Redaction(redact) {
     final SurfaceGroupModel<ComponentImplementation> group = processor.model;
     _subscriptions
       ..add(group.onAction.subscribe(_recordAction))
@@ -57,7 +68,7 @@ class GenUiTraceRecorder {
   /// The catalog the session runs against, written into the trace.
   final String? catalogId;
 
-  final List<List<String>> _redact;
+  final Redaction _redaction;
   final Map<String, Object?> _notes;
   final List<GenUiTraceStep> _steps = <GenUiTraceStep>[];
   final Stopwatch _clock = Stopwatch()..start();
@@ -86,7 +97,7 @@ class GenUiTraceRecorder {
       _steps.add(
         GenUiMessageStep(
           _clock.elapsed,
-          _redactedMessage(_copy(json)! as Map<String, Object?>),
+          _redaction.message(_copy(json)! as Map<String, Object?>),
         ),
       );
     }
@@ -129,11 +140,15 @@ class GenUiTraceRecorder {
         return;
       }
       first = false;
-      _steps.add(GenUiDataStep(_clock.elapsed, surface.id, _snapshot(data)));
+      // A copy, so that later writes to the data model cannot change it.
+      _steps.add(
+        GenUiDataStep(_clock.elapsed, surface.id, _redaction.data(_copy(data))),
+      );
       _changes.notify();
     });
     void onError(A2uiRendererError error) => _recordEvent(
-      ErrorMessage(version: _versionOf(surface), error: error).toJson(),
+      ErrorMessage(version: _versionOf(surface), error: error),
+      surface,
     );
     final Subscription errors = surface.onError.subscribe(onError);
     _watched[surface.id] = _Watched(root, () {
@@ -144,26 +159,28 @@ class GenUiTraceRecorder {
 
   void _forget(String surfaceId) => _watched.remove(surfaceId)?.cancel();
 
-  void _recordAction(A2uiRendererAction action) => _recordEvent(
-    ActionMessage(
-      version: _versionOf(processor.model.getSurface(action.surfaceId)),
-      action: action,
-    ).toJson(),
-  );
+  void _recordAction(A2uiRendererAction action) {
+    final SurfaceModel<ComponentImplementation>? surface = processor.model
+        .getSurface(action.surfaceId);
+    _recordEvent(
+      ActionMessage(version: _versionOf(surface), action: action),
+      surface,
+    );
+  }
 
   /// The version an event from [surface] goes back to the agent in: the one
   /// the surface was created with.
   static String _versionOf(SurfaceModel<ComponentImplementation>? surface) =>
       surface?.protocolVersion ?? A2uiProtocolVersion.v0_9.jsonValue;
 
-  void _recordEvent(Map<String, Object?> message) {
-    _steps.add(GenUiEventStep(_clock.elapsed, _redacted(_copy(message))));
+  void _recordEvent(
+    RendererToAgentMessage message,
+    SurfaceModel<ComponentImplementation>? surface,
+  ) {
+    final json = _copy(message.toJson())! as Map<String, Object?>;
+    _steps.add(GenUiEventStep(_clock.elapsed, _redaction.event(json, surface)));
     _changes.notify();
   }
-
-  /// [value], copied so later writes to the data model cannot change it, and
-  /// with the redacted paths blanked.
-  Object? _snapshot(Object? value) => _redacted(_copy(value));
 
   /// The decoded JSON of each message in [payload].
   static Iterable<Map<String, Object?>> _messagesOf(Object? payload) sync* {
@@ -185,44 +202,6 @@ class GenUiTraceRecorder {
     }
   }
 
-  Map<String, Object?> _redactedMessage(Map<String, Object?> json) {
-    if (_redact.isEmpty) return json;
-    // In v1.0 a surface may be created with its data in it.
-    if (json['createSurface'] case {'dataModel': final Object? data}) {
-      _redacted(data);
-    }
-    final Object? update = json['updateDataModel'];
-    if (update is! Map<String, Object?>) return json;
-    final List<String> at = _segmentsOf(update['path'] as String? ?? '');
-    for (final path in _redact) {
-      if (_startsWith(at, path)) {
-        // The message writes somewhere inside a redacted path.
-        update['value'] = '[redacted]';
-      } else if (_startsWith(path, at)) {
-        // The redacted path is inside the value the message writes.
-        _blank(update['value'], path.sublist(at.length));
-      }
-    }
-    return json;
-  }
-
-  static bool _startsWith(List<String> path, List<String> prefix) {
-    if (prefix.length > path.length) return false;
-    for (var i = 0; i < prefix.length; i++) {
-      if (path[i] != prefix[i]) return false;
-    }
-    return true;
-  }
-
-  /// [value] with every redacted path replaced.
-  /// [value], already a copy, with the redacted paths blanked.
-  Object? _redacted(Object? value) {
-    for (final path in _redact) {
-      _blank(value, path);
-    }
-    return value;
-  }
-
   static Object? _copy(Object? value) => switch (value) {
     final Map<Object?, Object?> map => <String, Object?>{
       for (final entry in map.entries) '${entry.key}': _copy(entry.value),
@@ -230,37 +209,6 @@ class GenUiTraceRecorder {
     final List<Object?> list => <Object?>[for (final item in list) _copy(item)],
     _ => value,
   };
-
-  static void _blank(Object? node, List<String> path) {
-    Object? current = node;
-    for (var i = 0; i < path.length - 1; i++) {
-      current = _child(current, path[i]);
-      if (current == null) return;
-    }
-    final String last = path.last;
-    if (current is Map<String, Object?> && current.containsKey(last)) {
-      current[last] = '[redacted]';
-    } else if (current is List<Object?>) {
-      final int? index = int.tryParse(last);
-      if (index != null && index >= 0 && index < current.length) {
-        current[index] = '[redacted]';
-      }
-    }
-  }
-
-  static Object? _child(Object? node, String segment) {
-    if (node is Map<String, Object?>) return node[segment];
-    if (node is List<Object?>) {
-      final int? index = int.tryParse(segment);
-      if (index != null && index >= 0 && index < node.length) {
-        return node[index];
-      }
-    }
-    return null;
-  }
-
-  static List<String> _segmentsOf(String path) =>
-      path.split('/').where((String segment) => segment.isNotEmpty).toList();
 }
 
 /// A notifier the recorder can fire.

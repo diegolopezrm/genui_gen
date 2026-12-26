@@ -410,5 +410,62 @@ void main() {
           .message['updateDataModel'];
       expect((update! as Map)['value'], '[redacted]');
     });
+
+    test('a message deleting a redacted value still deletes it', () {
+      start(redact: const <String>['/user']);
+      recorder.processMessages(
+        _message('updateDataModel', {'path': '/user/email'}),
+      );
+
+      final Object? update = recorder
+          .build()
+          .steps
+          .whereType<GenUiMessageStep>()
+          .last
+          .message['updateDataModel'];
+      expect(update, isNot(contains('value')));
+    });
+
+    test('a path to redact is a JSON Pointer', () {
+      start(redact: const <String>['/a~1b', '/m~0n']);
+      recorder.processMessages(
+        _updateData(<String, Object?>{
+          'a/b': 'one',
+          'm~n': 'two',
+          'a': 'three',
+        }),
+      );
+
+      const blanked = <String, Object?>{
+        'a/b': '[redacted]',
+        'm~n': '[redacted]',
+        'a': 'three',
+      };
+      expect(sentValue(), blanked);
+      expect(
+        recorder.build().steps.whereType<GenUiDataStep>().single.data,
+        blanked,
+      );
+    });
+
+    test('redacting the root blanks everything in it', () {
+      start(redact: const <String>['/']);
+      recorder.processMessages(
+        _updateData(<String, Object?>{
+          'user': <String, Object?>{'email': 'ada@example.com'},
+          'on': true,
+        }),
+      );
+
+      const blanked = <String, Object?>{
+        'user': '[redacted]',
+        'on': '[redacted]',
+      };
+      expect(sentValue(), blanked);
+      expect(
+        recorder.build().steps.whereType<GenUiDataStep>().single.data,
+        blanked,
+      );
+    });
   });
 }
