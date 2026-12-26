@@ -1,6 +1,7 @@
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
-import 'package:a2ui_flutter/v0_9/basic_catalog.dart';
+import 'package:a2ui_flutter/basic_catalog.dart' as v1_0;
+import 'package:a2ui_flutter/v0_9/basic_catalog.dart' as v0_9;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,18 +11,50 @@ const String surfaceId = 'main';
 /// The id of the catalog every test renders against.
 const String catalogId = 'dev.dlsoft.genui_gen.test';
 
-/// A catalog of [components] and [functions], next to the basic ones.
+/// The protocol versions a generated component works on, for a widget test
+/// that has to pass on both.
+///
+/// The two spell a data binding and a function call differently, so such a
+/// test writes them with [bound] and [calling].
+final ValueVariant<A2uiProtocolVersion> protocolVersions = ValueVariant({
+  A2uiProtocolVersion.v0_9,
+  A2uiProtocolVersion.v1_0,
+});
+
+/// A data binding to [path], as [version] spells it.
+Map<String, Object?> bound(String path, A2uiProtocolVersion version) => {
+  version == A2uiProtocolVersion.v1_0 ? '@path' : 'path': path,
+};
+
+/// A call to [function], as [version] spells it.
+Map<String, Object?> calling(
+  String function,
+  Map<String, Object?> args,
+  A2uiProtocolVersion version,
+) => {
+  version == A2uiProtocolVersion.v1_0 ? '@call' : 'call': function,
+  'args': args,
+};
+
+/// A catalog of [components] and [functions], next to the basic ones of
+/// protocol [version].
 CatalogImplementation testCatalog({
   List<ComponentImplementation> components = const [],
   List<FunctionImplementation> functions = const [],
-}) => basicCatalog().derive(
-  catalogId: catalogId,
-  addComponents: components,
-  addFunctions: functions,
-);
+  A2uiProtocolVersion version = A2uiProtocolVersion.v0_9,
+}) =>
+    (version == A2uiProtocolVersion.v1_0
+            ? v1_0.basicCatalog()
+            : v0_9.basicCatalog())
+        .derive(
+          catalogId: catalogId,
+          addComponents: components,
+          addFunctions: functions,
+        );
 
+/// A message without its `version`, which [TestSurface] fills in with the one
+/// of its catalog.
 Map<String, Object?> _message(String kind, Map<String, Object?> body) => {
-  'version': 'v0.9',
   kind: {'surfaceId': surfaceId, ...body},
 };
 
@@ -36,12 +69,14 @@ Map<String, Object?> data(Object? value, {String path = '/'}) =>
 /// One surface, rendered from the messages sent to it.
 class TestSurface {
   TestSurface._(this._tester, CatalogImplementation catalog)
-    : processor = MessageProcessor<ComponentImplementation>(
+    : _version = catalog.protocolVersion!,
+      processor = MessageProcessor<ComponentImplementation>(
         catalogs: [catalog],
-        defaultVersion: A2uiProtocolVersion.v0_9,
+        defaultVersion: catalog.protocolVersion!,
       );
 
   final WidgetTester _tester;
+  final A2uiProtocolVersion _version;
 
   /// The processor the messages go through.
   final MessageProcessor<ComponentImplementation> processor;
@@ -61,10 +96,10 @@ class TestSurface {
 
   void _process(List<Map<String, Object?>> messages) =>
       processor.processMessages(
-        AgentToRendererMessagePayload.fromJson(
-          messages,
-          protocolVersion: A2uiProtocolVersion.v0_9,
-        ),
+        AgentToRendererMessagePayload.fromJson([
+          for (final Map<String, Object?> message in messages)
+            {'version': _version.jsonValue, ...message},
+        ], protocolVersion: _version),
       );
 
   /// Processes [messages] and pumps a frame.

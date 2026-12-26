@@ -10,6 +10,10 @@ import 'package:json_schema_builder/json_schema_builder.dart';
 /// [CommonSchemas], with the description of the property in place of the
 /// shared one, so that the agent reads what the property means here.
 ///
+/// The same schema works on a v0.9 and on a v1.0 catalog, which spell a data
+/// binding and a function call differently: it refers to those two shared
+/// types, and a2ui_core looks them up in the version of the catalog.
+///
 /// Generated code calls them; a hand-written `ComponentImplementation` can as
 /// well.
 abstract final class GenUiSchemas {
@@ -37,7 +41,7 @@ abstract final class GenUiSchemas {
     description: description,
     properties: {
       ...properties,
-      'accessibility': CommonSchemas.accessibilityAttributes,
+      'accessibility': _shared(CommonSchemas.accessibilityAttributes),
       'weight': Schema.number(description: _weightDescription),
     },
     required: required.isEmpty ? null : required,
@@ -51,7 +55,7 @@ abstract final class GenUiSchemas {
   /// spelled out: the literal, a binding or a call.
   static Schema string({String? description, List<String>? enumValues}) {
     if (enumValues == null) {
-      return _describe(CommonSchemas.dynamicString, description);
+      return _shared(CommonSchemas.dynamicString, description);
     }
     return _dynamic(
       Schema.string(enumValues: enumValues),
@@ -61,15 +65,15 @@ abstract final class GenUiSchemas {
 
   /// A number the agent may write out, bind to a path or compute.
   static Schema number({String? description}) =>
-      _describe(CommonSchemas.dynamicNumber, description);
+      _shared(CommonSchemas.dynamicNumber, description);
 
   /// A boolean the agent may write out, bind to a path or compute.
   static Schema boolean({String? description}) =>
-      _describe(CommonSchemas.dynamicBoolean, description);
+      _shared(CommonSchemas.dynamicBoolean, description);
 
   /// A list of strings the agent may write out, bind to a path or compute.
   static Schema stringList({String? description}) =>
-      _describe(CommonSchemas.dynamicStringList, description);
+      _shared(CommonSchemas.dynamicStringList, description);
 
   /// A list of [items] the agent may write out, bind to a path or compute.
   static Schema list({required Schema items, String? description}) =>
@@ -82,7 +86,7 @@ abstract final class GenUiSchemas {
 
   /// A single child, by component id.
   static Schema componentId({String? description}) =>
-      _describe(CommonSchemas.componentId, description);
+      _shared(CommonSchemas.componentId, description);
 
   /// A list of children, by component id.
   static Schema componentIdList({String? description}) =>
@@ -91,12 +95,12 @@ abstract final class GenUiSchemas {
   /// A list of children, by component id or as a template repeated over a
   /// path: the shared `ChildList`.
   static Schema childList({String? description}) =>
-      _describe(CommonSchemas.childList, description);
+      _shared(CommonSchemas.childList, description);
 
   /// An event the component sends, or a function it calls, when the user
   /// acts on it.
   static Schema action({String? description}) =>
-      _describe(CommonSchemas.action, description);
+      _shared(CommonSchemas.action, description);
 
   /// The validation rules the agent attaches to a component, which a2ui_core
   /// evaluates into its `isValid` and `validationErrors`.
@@ -104,18 +108,80 @@ abstract final class GenUiSchemas {
     description:
         'Validation rules for this component. Each one is a condition and '
         'the message shown while the condition is false.',
-    items: CommonSchemas.checkRule,
+    items: _shared(CommonSchemas.checkRule),
   );
 
-  /// [schema] with [description] in place of its own.
+  /// The shared type [schema], with [description] in place of its own.
   ///
-  /// Everything else is kept, including the marker that names the shared type
-  /// the schema mirrors, which is what a2ui_core reads it by and what the
-  /// catalog document turns back into a `$ref`.
-  static Schema _describe(Schema schema, String? description) {
-    if (description == null) return schema;
-    return Schema.fromMap({...schema.value, 'description': description});
-  }
+  /// Everything else is kept, including the marker that names the type the
+  /// schema mirrors, which is what a2ui_core reads it by and what the catalog
+  /// document turns back into a `$ref`.
+  static Schema _shared(Schema schema, [String? description]) =>
+      Schema.fromMap({
+        ..._forEitherVersion(schema.value)! as Map<String, Object?>,
+        'description': ?description,
+      });
+
+  /// [node] with every data binding and function call in it read the way the
+  /// catalog's protocol version spells it.
+  ///
+  /// [CommonSchemas] copies the v0.9 ones, `path` and `call`, where v1.0 has
+  /// `@path` and `@call`.
+  static Object? _forEitherVersion(Object? node) => switch (node) {
+    {'commonTypesRef': final String type} when type.endsWith('/DataBinding') =>
+      _eitherSpelling(node.cast<String, Object?>(), type, 'path'),
+    {'commonTypesRef': final String type} when type.endsWith('/FunctionCall') =>
+      _eitherSpelling(node.cast<String, Object?>(), type, 'call'),
+    final Map<Object?, Object?> map => <String, Object?>{
+      for (final MapEntry(:key, :value) in map.entries)
+        '$key': _forEitherVersion(value),
+    },
+    final List<Object?> list => [
+      for (final Object? item in list) _forEitherVersion(item),
+    ],
+    _ => node,
+  };
+
+  /// The shared [type] as the catalog's own version has it, for an object with
+  /// a [key] or an `@`[key].
+  ///
+  /// [v09] is the v0.9 copy of the type, and it still has the last word on a
+  /// v0.9 catalog, since it lets through what the type does not, such as a call
+  /// to a function the catalog lacks, which a2ui_core reports when it runs. It
+  /// never matches on a v1.0 one: there an object without an `@` key is plain
+  /// data, which makes it a `DynamicValue`.
+  ///
+  /// Nothing else is held against the type, which for a call means every
+  /// function in the catalog.
+  static Map<String, Object?> _eitherSpelling(
+    Map<String, Object?> v09,
+    String type,
+    String key,
+  ) => <String, Object?>{
+    'commonTypesRef': type,
+    'description': v09['description'],
+    'if': {
+      'type': 'object',
+      'anyOf': [
+        {
+          'required': [key],
+        },
+        {
+          'required': ['@$key'],
+        },
+      ],
+    },
+    'then': {
+      'if': {r'$ref': type},
+      'else': {
+        for (final MapEntry(:key, :value) in v09.entries)
+          if (key != 'commonTypesRef') key: value,
+        'propertyNames': {'pattern': '^[^@]'},
+        'not': {r'$ref': CommonSchemas.dynamicValue.value['commonTypesRef']},
+      },
+    },
+    'else': false,
+  };
 
   /// [literal], a data binding or a function call.
   ///
@@ -125,6 +191,10 @@ abstract final class GenUiSchemas {
   static Schema _dynamic(Schema literal, {String? description}) =>
       Schema.combined(
         description: description,
-        anyOf: [literal, CommonSchemas.dataBinding, CommonSchemas.functionCall],
+        anyOf: [
+          literal,
+          _shared(CommonSchemas.dataBinding),
+          _shared(CommonSchemas.functionCall),
+        ],
       );
 }

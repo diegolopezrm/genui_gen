@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:a2ui_core/a2ui_core.dart' show A2uiProtocolVersion;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui_gen/genui_gen.dart';
 
@@ -47,13 +48,18 @@ Future<void> _deliver(WidgetTester tester) async {
 
 void main() {
   testWidgets('a function answers a {"call": ...} property', (tester) async {
+    final A2uiProtocolVersion version = protocolVersions.currentValue!;
     final surface = await TestSurface.pump(
       tester,
-      testCatalog(functions: [initials]),
+      testCatalog(functions: [initials], version: version),
       [
-        _textCalling('initials', {
-          'name': {'path': '/user/name'},
-        }),
+        {
+          'id': 'root',
+          'component': 'Text',
+          'text': calling('initials', {
+            'name': bound('/user/name', version),
+          }, version),
+        },
       ],
       initialData: {
         'user': {'name': 'Ada Lovelace'},
@@ -63,7 +69,7 @@ void main() {
 
     await surface.send([data('Grace Hopper', path: '/user/name')]);
     expect(find.text('GH'), findsOneWidget);
-  });
+  }, variant: protocolVersions);
 
   group('an async function', () {
     late Map<String, Completer<Object?>> pending;
