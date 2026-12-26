@@ -56,11 +56,11 @@ writes the builder and the example too. The model may then send:
 }
 ```
 
-Every property takes a literal or a `{"path": ...}` binding, because its schema
-is one of A2UI's dynamic types: a2ui_core resolves it against the data model
-before the generated builder runs, and rebuilds the widget when the value
-changes. An action is the closure a2ui_core resolved, the same kind the basic
-`Button` calls.
+Every property takes a literal or a `{"path": ...}` binding (`{"@path": ...}`
+in protocol v1.0), because its schema is one of A2UI's dynamic types: a2ui_core
+resolves it against the data model before the generated builder runs, and
+rebuilds the widget when the value changes. An action is the closure a2ui_core
+resolved, the same kind the basic `Button` calls.
 
 Rename the parameter and the generated part changes in review, or the build
 fails. There is no second source of truth to keep in sync.
@@ -201,9 +201,30 @@ catalog: the generated examples reference the basic `Text` component for child
 widgets. `derive` keeps the basic components, their functions and the
 definitions they refer to, which a catalog assembled by hand from
 `BasicComponents.all` loses. It does not carry instructions over, so the last
-argument passes the ones that show the agent an example of each component. For
-protocol v1.0, import `package:a2ui_flutter/basic_catalog.dart` instead; the
-generated components render on either.
+argument passes the ones that show the agent an example of each component.
+
+For protocol v1.0, import `package:a2ui_flutter/basic_catalog.dart` instead.
+The generated components are the same on both, but v1.0 writes a data binding
+differently, so tell `genUiExampleInstructions` which version the examples are
+for:
+
+```dart
+import 'package:a2ui_flutter/basic_catalog.dart';
+import 'package:genui_gen/genui_gen.dart';
+
+import 'genui_catalog.g.dart';
+
+final basic = basicCatalog();
+final catalog = basic.derive(
+  catalogId: genUiCatalog.id,
+  addComponents: genUiCatalogItems,
+  addFunctions: genUiCatalogFunctions,
+  instructions: genUiExampleInstructions(
+    genUiCatalogItems,
+    protocolVersion: basic.protocolVersion,
+  ),
+);
+```
 
 ## What a property can be
 
@@ -629,7 +650,8 @@ Generated code uses these; a hand-written component can too.
   the examples the generator wrote, each a JSON list of components with `root`
   first. The testing tools render them, and `genUiExampleInstructions` writes
   them, as compact JSON under each component's name, into the instructions of
-  the generated catalog.
+  the generated catalog. They are written for v0.9, and both turn them into
+  v1.0 for a v1.0 catalog.
 - `GenUiSchemas` builds the shapes a2ui_core resolves a property by: `string`
   (with `enumValues` for an enum), `number`, `boolean`, `stringList`, `list`,
   `object`, `componentId`, `componentIdList`, `childList`, `action` and
