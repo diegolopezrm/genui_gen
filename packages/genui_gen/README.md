@@ -69,9 +69,10 @@ fails. There is no second source of truth to keep in sync.
 
 ```yaml
 dependencies:
-  a2ui_core: ^0.10.0
-  a2ui_flutter: ^0.6.0
-  genui_gen: ^0.15.0
+  a2ui_core: ^0.12.0
+  a2ui_flutter: ^0.8.0
+  genui_gen: ^0.16.0
+  material_ui: ^1.0.0
 
 dev_dependencies:
   build_runner: ^2.15.0
@@ -81,7 +82,10 @@ dev_dependencies:
 a2ui_flutter is the renderer, and it brings a2ui_core, the protocol core, with
 it. `a2ui_core` is listed only because the app imports it for
 `MessageProcessor`; a package that only declares components can leave it out.
-a2ui_flutter 0.5 and 0.6 need Flutter 3.47 or later; 0.4 works from 3.38.
+`material_ui` is Flutter's Material library in a package of its own.
+a2ui_flutter draws with it, so your widgets have to come from it too (see
+[Upgrading from 0.15](#upgrading-from-015)). All of this needs Flutter 3.47 or
+later; on an older Flutter, stay on genui_gen 0.15.
 
 This package is the runtime half of the pair: the annotations, and the helpers
 the generated code calls. The generator itself lives in
@@ -100,8 +104,8 @@ one-letter name in a file (a generated localization class, say), import
 `lib/widgets/product_card.dart`:
 
 ```dart
-import 'package:flutter/material.dart';
 import 'package:genui_gen/genui_gen.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'product_card.genui.dart';
 
@@ -664,16 +668,30 @@ The library also exports the renderer types the generated code names
 `S`, `Schema` and `ObjectSchema` from `json_schema_builder`, so a generated part
 needs no other import.
 
+## Upgrading from 0.15
+
+a2ui_flutter 0.7 stopped drawing with `package:flutter/material.dart` and moved
+to [material_ui](https://pub.dev/packages/material_ui), the same widgets in a
+package of their own. genui_gen 0.16 moves with it, and your widgets have to as
+well: move the dependencies up, as in [Install](#install), then run
+`dart fix --apply --code=migrate_design_widgets` in the app. It changes the
+imports and adds `material_ui` to the pubspec. There is nothing to regenerate.
+
+A widget left on `flutter/material.dart` still compiles, but the `Material`
+above it on a surface now belongs to the other package, so a `ListTile`, an
+`InkWell` or a `TextField` fails with "No Material widget found".
+
 ## Migrating from genui
 
-genui is being redesigned as a2ui_flutter, and genui_gen 0.15 moves with it. An
-app that stays on genui keeps genui_gen 0.14.x, and genui_gen_builder 0.14.0
+genui was redesigned as a2ui_flutter, and genui_gen moved with it in 0.15. An
+app that stays on genui keeps genui_gen 0.14.x, and genui_gen_builder 0.14
 still generates genui code for it.
 
-1. Depend on `a2ui_flutter: ^0.6.0` instead of `genui` (and on
-   `a2ui_core: ^0.10.0` if the app imports it), on `genui_gen: ^0.15.0` and on
-   `genui_gen_builder: ^0.14.0`. a2ui_flutter 0.5 and 0.6 need Flutter 3.47 or
-   later, and 0.4 needs 3.38.
+1. Depend on `a2ui_flutter: ^0.8.0` instead of `genui` (and on
+   `a2ui_core: ^0.12.0` if the app imports it), on `genui_gen: ^0.16.0` and on
+   `genui_gen_builder: ^0.14.0`. This needs Flutter 3.47 or later. Then run
+   `dart fix --apply --code=migrate_design_widgets`, so your widgets come from
+   `material_ui` like the ones a2ui_flutter draws.
 2. Regenerate with `dart run build_runner build --delete-conflicting-outputs`.
    The generated variables keep their names.
 3. Compose with `basicCatalog().derive(...)` where you had
@@ -689,7 +707,7 @@ still generates genui code for it.
 5. Hand-written code that called a removed helper reads what a2ui_core already
    resolved:
 
-| genui_gen 0.14 | genui_gen 0.15 |
+| genui_gen 0.14 | genui_gen 0.15 and later |
 |---|---|
 | `CatalogItem` | `GenUiComponent`, or a2ui_flutter's `ComponentImplementation` |
 | `GenUiBindings`, `GenUiBinding`, `GenUiValues` | `props.string(...)`, `props.number(...)`, `props.boolean(...)`, `props.value(...)` |
@@ -705,8 +723,10 @@ walks through it, including what now behaves differently.
 
 ## Compatibility
 
-`a2ui_flutter` 0.2 to 0.6 · `a2ui_core` 0.6 to 0.10 · Flutter `>=3.38.0` (3.47 for
-a2ui_flutter 0.5 and 0.6) · Dart `>=3.10.0 <4.0.0`
+`a2ui_flutter` 0.7 and 0.8 · `a2ui_core` 0.11 and 0.12 · `material_ui` 1.x ·
+Flutter `>=3.47.0` · Dart `>=3.13.0 <4.0.0`
+
+genui_gen 0.15.3 is the one for a2ui_flutter 0.2 to 0.6.
 
 a2ui_core and a2ui_flutter live in
 [a2ui-project/a2ui](https://github.com/a2ui-project/a2ui) and are pre-1.0;

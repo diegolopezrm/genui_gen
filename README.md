@@ -48,9 +48,10 @@ function of the widget.
 
 ```yaml
 dependencies:
-  a2ui_core: ^0.10.0
-  a2ui_flutter: ^0.6.0
-  genui_gen: ^0.15.0
+  a2ui_core: ^0.12.0
+  a2ui_flutter: ^0.8.0
+  genui_gen: ^0.16.0
+  material_ui: ^1.0.0
 
 dev_dependencies:
   build_runner: ^2.15.0
@@ -60,7 +61,10 @@ dev_dependencies:
 a2ui_flutter is the renderer, and it brings a2ui_core, the protocol core, with
 it. `a2ui_core` is listed only because step 5 imports it for
 `MessageProcessor`; a package that only declares components can leave it out.
-a2ui_flutter 0.5 and 0.6 need Flutter 3.47 or later; 0.4 works from Flutter 3.38.
+`material_ui` is Flutter's Material library in a package of its own.
+a2ui_flutter draws with it, so your widgets have to come from it too (see
+[Upgrading from 0.15](#upgrading-from-015)). All of this needs Flutter 3.47 or
+later; on an older Flutter, stay on genui_gen 0.15.
 
 The generated code is a `part` of your file and names `GenUiComponent`,
 `GenUiSchemas` and, for lists, maps and data classes, `S` from
@@ -74,8 +78,8 @@ generated localization class, say), import `genui_gen` there with `hide S`.
 `lib/widgets/product_card.dart`:
 
 ```dart
-import 'package:flutter/material.dart';
 import 'package:genui_gen/genui_gen.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'product_card.genui.dart';
 
@@ -1309,7 +1313,7 @@ A runnable version of all of this is in
 [`example/lib/models/metric_row.dart`](example/lib/models/metric_row.dart) and
 [`example/lib/widgets/metrics_table.dart`](example/lib/widgets/metrics_table.dart).
 
-## Limitations (0.15)
+## Limitations (0.16)
 
 Not supported yet; each produces a build error that names the parameter:
 
@@ -1365,6 +1369,8 @@ Two ways around it in the meantime:
   screen reader, and what it costs to send.
 - 0.8: `@GenUiProp(template: true)` — a list of children may be a template the
   data model repeats, so a list that grows does not need a new surface.
+- 0.16: the widgets come from `material_ui`, as a2ui_flutter's do from 0.7. See
+  [Upgrading from 0.15](#upgrading-from-015).
 - 0.15: built on a2ui_flutter 0.2 to 0.6 and a2ui_core 0.6 to 0.10, which replace genui. A
   generated component is a `GenUiComponent`, its examples reach the agent
   through the catalog's instructions, and every tool follows a
@@ -1394,23 +1400,45 @@ Two ways around it in the meantime:
   values and the property description feed the sample instead of the fixed
   `42` / `Sample <name>` placeholders.
 
+## Upgrading from 0.15
+
+a2ui_flutter 0.7 stopped drawing with `package:flutter/material.dart` and moved
+to [material_ui](https://pub.dev/packages/material_ui), the same widgets in a
+package of their own. genui_gen 0.16 moves with it, and your widgets have to as
+well:
+
+1. Move `a2ui_core`, `a2ui_flutter` and `genui_gen` up, as in the
+   [quickstart](#1-add-the-dependencies). They need Flutter 3.47 or later.
+2. Run `dart fix --apply --code=migrate_design_widgets` in the app. It changes
+   the imports and adds `material_ui` to the pubspec.
+
+There is nothing to regenerate.
+
+A widget left on `flutter/material.dart` still compiles, but the `Material`
+above it on a surface now belongs to the other package, so a `ListTile`, an
+`InkWell` or a `TextField` fails with "No Material widget found". Flutter's
+`MaterialUiCompatibilityBridge` does not fix that: it hands the theme down, not
+the `Material`.
+
 ## Migrating from genui
 
-genui is being redesigned as a2ui_flutter, and genui_gen 0.15 moves with it.
+genui was redesigned as a2ui_flutter, and genui_gen moved with it in 0.15.
 An app cannot have both renderers, so it moves at once. An app that stays on
 genui keeps genui_gen 0.14.x, and genui_gen_builder 0.14.0 still generates
 genui code for it: the builder reads which renderer the genui_gen it resolves
 is built on.
 
 1. **Dependencies.** Replace `genui` with `a2ui_flutter`, and move both
-   packages up. a2ui_flutter 0.5 and 0.6 need Flutter 3.47 or later, and 0.4
-   needs 3.38.
+   packages up. This needs Flutter 3.47 or later. Then run
+   `dart fix --apply --code=migrate_design_widgets`, so your widgets come from
+   `material_ui` like the ones a2ui_flutter draws.
 
    ```yaml
    dependencies:
-     a2ui_core: ^0.10.0    # only if the app imports it, as MessageProcessor needs
-     a2ui_flutter: ^0.6.0
-     genui_gen: ^0.15.0
+     a2ui_core: ^0.12.0    # only if the app imports it, as MessageProcessor needs
+     a2ui_flutter: ^0.8.0
+     genui_gen: ^0.16.0
+     material_ui: ^1.0.0
 
    dev_dependencies:
      build_runner: ^2.15.0
@@ -1466,7 +1494,7 @@ is built on.
    schema before the builder runs, so the helpers that bound values, ran
    actions, built children and evaluated checks are gone:
 
-   | genui_gen 0.14 | genui_gen 0.15 |
+   | genui_gen 0.14 | genui_gen 0.15 and later |
    |---|---|
    | `CatalogItem` | `GenUiComponent`, or a2ui_flutter's `ComponentImplementation`: `dataSchema` is `schema`, `widgetBuilder: (ctx)` is `builder: (context, node, props, buildChild)`, and `exampleData` is `examples`, a list of JSON strings |
    | genui's `A2uiSchemas` | `GenUiSchemas` inside `GenUiSchemas.component(...)`, the shapes a2ui_core resolves a property by |
@@ -1496,7 +1524,7 @@ What behaves differently:
 - `isImplicitlyFlexible` has no effect: the agent gives a generated component
   a `weight`, as it does a basic one.
 - Some names are now build errors, because a2ui_core reads a meaning into
-  them; see [Limitations](#limitations-015) and the data class
+  them; see [Limitations](#limitations-016) and the data class
   [rules](#rules-for-a-data-class).
 
 `genUiCatalogDiff` reads a `catalog.json` written on genui the same way as one
@@ -1505,9 +1533,11 @@ before you ship. For the example app it finds no breaking change.
 
 ## Compatibility
 
-- `a2ui_flutter` 0.2 to 0.6, with the `a2ui_core` 0.6 to 0.10 it needs
-- Flutter `>=3.38.0`, and 3.47 for a2ui_flutter 0.5 and 0.6
-- Dart `>=3.10.0 <4.0.0`
+- `a2ui_flutter` 0.7 and 0.8, with the `a2ui_core` 0.11 and 0.12 they need;
+  genui_gen 0.15.3 is the one for 0.2 to 0.6
+- `material_ui` 1.x
+- Flutter `>=3.47.0`
+- Dart `>=3.13.0 <4.0.0`
 - `build_runner ^2.15.0`, `source_gen ^4.1.0`, `analyzer >=10.0.0 <15.0.0`
 
 a2ui_core and a2ui_flutter live in
