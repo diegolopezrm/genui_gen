@@ -1,3 +1,16 @@
+## 0.16.0
+
+- **Breaking:** for a2ui_flutter 0.7 and 0.8, with the a2ui_core 0.11 and 0.12
+  they need. a2ui_flutter 0.7 draws with
+  [material_ui](https://pub.dev/packages/material_ui) instead of
+  `package:flutter/material.dart`, and now so do `GenUiInspector`,
+  `GenUiCatalogView` and the app `genUiFuzz` draws in. Your widgets have to
+  move too, or a `ListTile` or a `TextField` on a surface fails with "No
+  Material widget found". `dart fix --apply --code=migrate_design_widgets`
+  does it, and there is nothing to regenerate.
+- **Breaking:** needs Flutter 3.47 and Dart 3.13, as a2ui_flutter does. An app
+  on a2ui_flutter 0.2 to 0.6 stays on genui_gen 0.15.3.
+
 ## 0.15.3
 
 - Accepts a2ui_core 0.10 and a2ui_flutter 0.6, released on 1 December, so 0.6
