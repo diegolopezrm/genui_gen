@@ -640,7 +640,10 @@ Worth knowing:
   on.
 - `redact` names the data model paths that must not reach the file. A
   recording keeps what the user typed, so the field holding an email belongs
-  in that list before the first recording, not after the first leak.
+  in that list before the first recording, not after the first leak. It covers
+  the data, the messages that write it, and the actions and errors that carry
+  it. What the agent writes itself is kept as it is, so a label that repeats
+  the email still shows it: have the agent bind the label instead.
 - A component that reads a clock, a random number or a request renders from
   that rather than from the trace, and replays differently. Keep those behind
   a function the catalog declares and the trace covers them too.

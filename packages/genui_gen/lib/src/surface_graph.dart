@@ -1,4 +1,5 @@
 import 'package:a2ui_core/a2ui_core.dart';
+import 'package:meta/meta.dart';
 
 import 'protocol_version.dart';
 
@@ -36,6 +37,7 @@ class GenUiSurfaceGraph {
     required this.surface,
     required this._children,
     required this._boundPaths,
+    required this._bases,
     required this.order,
     required this.unreachable,
     required this.cyclic,
@@ -126,6 +128,7 @@ class GenUiSurfaceGraph {
       surface: surface,
       children: children,
       boundPaths: boundPaths,
+      bases: bases,
       order: List<String>.unmodifiable(order),
       unreachable: Set<String>.unmodifiable(
         ids.where((String id) => !seen.contains(id)).toSet(),
@@ -143,6 +146,7 @@ class GenUiSurfaceGraph {
 
   final Map<String, Set<String>> _children;
   final Map<String, Set<String>> _boundPaths;
+  final Map<String, String> _bases;
 
   /// Every component reachable from [genUiRootComponentId], in the order a
   /// depth-first walk of the tree visits them.
@@ -184,6 +188,11 @@ class GenUiSurfaceGraph {
   /// Reading and writing are not separated: an input's value binding is both,
   /// and which one it is depends on the component rather than on the message.
   Set<String> pathsOf(String id) => _boundPaths[id] ?? const <String>{};
+
+  /// [path] as [id] writes it, resolved like the ones in [pathsOf].
+  @internal
+  String resolveFor(String id, String path) =>
+      _resolve(_bases[id] ?? '/', path);
 
   /// How deep [id] sits under the root, or `null` when nothing reaches it.
   int? depthOf(String id) => _depthOf(id, <String>{});

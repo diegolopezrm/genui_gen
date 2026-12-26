@@ -599,7 +599,8 @@ the user made that never went back to the agent), and every action or error the
 app sent back. `GenUiTracePlayer` and `GenUiTraceView` put it back on screen at
 any step, with no model and no network, because A2UI describes interfaces as
 data. That is how last week's session becomes this week's regression test.
-`redact` names the paths a recording must not keep.
+`redact` names the paths a recording must not keep, whether the value is in the
+data, in an action or in an error.
 
 ### The panel over the running session
 
