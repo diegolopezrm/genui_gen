@@ -1,3 +1,8 @@
+## 0.14.2
+
+- Accepts build 5, so it installs next to build_runner 2.17, which needs it.
+  What it generates is the same.
+
 ## 0.14.1
 
 - The README installs genui_gen 0.16 and a2ui_flutter 0.8, and its widgets come
