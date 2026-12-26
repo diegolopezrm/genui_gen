@@ -1,31 +1,36 @@
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_flutter/a2ui_flutter.dart';
-import 'package:a2ui_flutter/v0_9/basic_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui_gen/inspector.dart';
 
+import 'support/surface.dart';
+
 typedef JsonMap = Map<String, Object?>;
 
-/// A surface holding [components], composed against the basic catalog.
+/// A surface holding [components], composed against the basic catalog of
+/// protocol [version].
 ///
 /// The processor checks each component against its schema, but not the
 /// surface as a graph, since it is given no validation config: a surface the
 /// agent is still building, or one it got wrong, is what the graph reads.
-SurfaceModel<ComponentImplementation> _surface(List<JsonMap> components) {
-  final CatalogImplementation catalog = basicCatalog();
+SurfaceModel<ComponentImplementation> _surface(
+  List<JsonMap> components, {
+  A2uiProtocolVersion version = A2uiProtocolVersion.v0_9,
+}) {
+  final CatalogImplementation catalog = testCatalog(version: version);
   final processor = MessageProcessor<ComponentImplementation>(
     catalogs: [catalog],
-    defaultVersion: A2uiProtocolVersion.v0_9,
+    defaultVersion: version,
   );
   addTearDown(processor.dispose);
   processor.processMessages(<Object?>[
     {
-      'version': 'v0.9',
+      'version': version.jsonValue,
       'createSurface': {'surfaceId': 's', 'catalogId': catalog.id},
     },
     if (components.isNotEmpty)
       {
-        'version': 'v0.9',
+        'version': version.jsonValue,
         'updateComponents': {'surfaceId': 's', 'components': components},
       },
   ]);
@@ -114,6 +119,54 @@ void main() {
       // is every one of them.
       expect(graph.pathsOf('row'), ['/items/*/name']);
       expect(graph.unreachable, isEmpty);
+    });
+
+    test('reads the paths of a v1.0 surface', () {
+      const A2uiProtocolVersion version = A2uiProtocolVersion.v1_0;
+      final graph = GenUiSurfaceGraph.of(
+        _surface(version: version, <JsonMap>[
+          {
+            'id': 'root',
+            'component': 'Column',
+            'children': ['total', 'rows', 'open'],
+          },
+          {
+            'id': 'total',
+            'component': 'Text',
+            'text': calling('formatString', {
+              'value': bound('/cart/total', version),
+            }, version),
+          },
+          {
+            'id': 'rows',
+            'component': 'Column',
+            'children': {'componentId': 'row', 'path': '/items'},
+          },
+          {'id': 'row', 'component': 'Text', 'text': bound('name', version)},
+          {
+            'id': 'open',
+            'component': 'Button',
+            'child': 'label',
+            'action': {
+              'event': {
+                'name': 'open',
+                'context': {
+                  // Data that has a `path`, which v1.0 takes for what it is.
+                  'file': {'path': '/tmp/report.pdf'},
+                },
+              },
+            },
+          },
+          {'id': 'label', 'component': 'Text', 'text': 'Open'},
+        ]),
+      );
+
+      expect(graph.pathBindings, {
+        '/cart/total': {'total'},
+        '/items': {'rows'},
+        '/items/*/name': {'row'},
+      });
+      expect(graph.childrenOf('rows'), ['row']);
     });
 
     test('an absolute path inside a template escapes the row', () {

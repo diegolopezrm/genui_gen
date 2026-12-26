@@ -187,6 +187,10 @@ class GenUiTraceRecorder {
 
   Map<String, Object?> _redactedMessage(Map<String, Object?> json) {
     if (_redact.isEmpty) return json;
+    // In v1.0 a surface may be created with its data in it.
+    if (json['createSurface'] case {'dataModel': final Object? data}) {
+      _redacted(data);
+    }
     final Object? update = json['updateDataModel'];
     if (update is! Map<String, Object?>) return json;
     final List<String> at = _segmentsOf(update['path'] as String? ?? '');

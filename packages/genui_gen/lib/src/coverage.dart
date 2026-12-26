@@ -189,12 +189,14 @@ GenUiCoverage genUiCoverage({
     sessions++;
     for (final GenUiTraceStep step in trace.steps) {
       if (step is! GenUiMessageStep) continue;
-      final Object? update = step.message['updateComponents'];
-      if (update is! Map) continue;
-      final Object? surfaceId = update['surfaceId'];
-      if (surfaceId is String) surfaces.add('$sessions/$surfaceId');
-      final Object? components = update['components'];
+      // In v1.0 the message that creates a surface may compose it as well.
+      final Object? composed =
+          step.message['updateComponents'] ?? step.message['createSurface'];
+      if (composed is! Map) continue;
+      final Object? components = composed['components'];
       if (components is! List) continue;
+      final Object? surfaceId = composed['surfaceId'];
+      if (surfaceId is String) surfaces.add('$sessions/$surfaceId');
       for (final Object? component in components) {
         if (component is! Map) continue;
         final Object? name = component['component'];
@@ -203,7 +205,8 @@ GenUiCoverage genUiCoverage({
         final props = propertyUses.putIfAbsent(name, () => <String>{});
         for (final Object? key in component.keys) {
           if (key is! String || key == 'id' || key == 'component') continue;
-          props.add(key);
+          // v1.0 writes `checks` as `@checks`; the catalog lists one name.
+          props.add(key.startsWith('@') ? key.substring(1) : key);
           final Object? value = component[key];
           if (value is String) {
             enumValueUses

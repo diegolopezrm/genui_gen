@@ -3,6 +3,8 @@ import 'package:genui_gen/genui_gen.dart';
 import 'package:genui_gen/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/surface.dart';
+
 /// A component that casts what the agent sent, which is what the fuzzer is
 /// for: fine with its own example, and fatal on a binding that resolves to
 /// nothing, which its schema allows.
@@ -28,14 +30,16 @@ class _Fragile extends StatelessWidget {
   Widget build(BuildContext context) => Text(raw! as String);
 }
 
+final Schema sturdySchema = GenUiSchemas.component(
+  description: 'Coerces its property.',
+  properties: {'label': GenUiSchemas.string()},
+  required: ['label'],
+);
+
 /// The same component, written the way the generator writes one.
 final GenUiComponent sturdy = GenUiComponent(
   name: 'Sturdy',
-  schema: GenUiSchemas.component(
-    description: 'Coerces its property.',
-    properties: {'label': GenUiSchemas.string()},
-    required: ['label'],
-  ),
+  schema: sturdySchema,
   examples: ['[{"id": "root", "component": "Sturdy", "label": "hello"}]'],
   builder: (context, node, props, buildChild) =>
       Text(props.string('label') ?? 'missing'),
@@ -73,6 +77,48 @@ void main() {
     );
     expect(findings, isEmpty, reason: findings.join('\n'));
   });
+
+  testWidgets('a binding and a call reach the widget on either version', (
+    tester,
+  ) async {
+    // Spelled for the other version, the schema would turn them away and the
+    // cases would be skipped without a word.
+    final findings = await genUiFuzz(
+      catalog: testCatalog(
+        components: [fragile],
+        version: protocolVersions.currentValue!,
+      ),
+      pump: tester.pumpWidget,
+    );
+    expect(
+      findings.map((f) => f.mutation),
+      containsAll([
+        '`label` as an unresolved binding',
+        '`label` as a call to a function nobody registered',
+      ]),
+    );
+  }, variant: protocolVersions);
+
+  testWidgets('an example with a binding is drawn on either version', (
+    tester,
+  ) async {
+    final bindable = GenUiComponent(
+      name: 'Bindable',
+      schema: sturdySchema,
+      examples: [
+        '[{"id": "root", "component": "Bindable", "label": {"path": "/label"}}]',
+      ],
+      builder: sturdy.builder,
+    );
+    final findings = await genUiFuzz(
+      catalog: testCatalog(
+        components: [bindable],
+        version: protocolVersions.currentValue!,
+      ),
+      pump: tester.pumpWidget,
+    );
+    expect(findings, isEmpty, reason: findings.join('\n'));
+  }, variant: protocolVersions);
 
   testWidgets('skip and only decide what runs', (tester) async {
     final both = catalogOf([fragile, sturdy]);

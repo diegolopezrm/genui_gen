@@ -116,6 +116,53 @@ void main() {
     expect(coverage.unusedProperties['Used'], {'tone'});
   });
 
+  test('a v1.0 surface composed in the message that creates it counts', () {
+    final checked = CatalogImplementation(
+      id: 'test.coverage.v1_0',
+      protocolVersion: A2uiProtocolVersion.v1_0,
+      components: [
+        component('Field', {
+          'label': GenUiSchemas.string(),
+          'hint': GenUiSchemas.string(),
+          'checks': GenUiSchemas.checks(),
+        }),
+      ],
+    );
+    final coverage = genUiCoverage(
+      catalog: checked,
+      traces: [
+        GenUiTrace(
+          steps: [
+            GenUiMessageStep(Duration.zero, {
+              'version': '1.0',
+              'createSurface': {
+                'surfaceId': 's',
+                'catalogId': checked.id,
+                'components': [
+                  {
+                    'id': 'root',
+                    'component': 'Field',
+                    'label': 'Email',
+                    '@checks': [
+                      {
+                        'condition': {'@path': '/ok'},
+                        'message': 'Not yet.',
+                      },
+                    ],
+                  },
+                ],
+              },
+            }),
+          ],
+        ),
+      ],
+    );
+
+    expect(coverage.surfaces, 1);
+    expect(coverage.componentUses, {'Field': 1});
+    expect(coverage.unusedProperties['Field'], {'hint'});
+  });
+
   test('it says what the unused part costs the prompt', () {
     final coverage = genUiCoverage(
       catalog: catalog,

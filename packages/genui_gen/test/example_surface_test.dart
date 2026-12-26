@@ -5,6 +5,8 @@ import 'package:genui_gen/genui_gen.dart';
 import 'package:genui_gen/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/surface.dart';
+
 /// A component whose example puts a basic `Text` inside it, so the surface
 /// resolves a basic component of the catalog's own protocol version too.
 final GenUiComponent _frame = GenUiComponent(
@@ -30,11 +32,36 @@ final GenUiComponent _frame = GenUiComponent(
   ),
 );
 
-Future<void> _pump(WidgetTester tester, CatalogImplementation catalog) async {
+/// A control, whose example binds its value as the builder writes it: a literal
+/// would leave the control read-only.
+final GenUiComponent _toggle = GenUiComponent(
+  name: 'Toggle',
+  schema: GenUiSchemas.component(
+    description: 'A switch.',
+    properties: {'value': GenUiSchemas.boolean()},
+    required: ['value'],
+  ),
+  examples: [
+    '[{"id": "root", "component": "Toggle", "value": {"path": "/value"}}]',
+  ],
+  builder: (context, node, props, buildChild) => Switch(
+    value: props.boolean('value') ?? false,
+    onChanged: genUiWriter<bool>(context, props, 'value'),
+  ),
+);
+
+Future<void> _pump(
+  WidgetTester tester,
+  CatalogImplementation catalog, [
+  GenUiComponent? component,
+]) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: GenUiExampleSurface(catalog: catalog, component: _frame),
+        body: GenUiExampleSurface(
+          catalog: catalog,
+          component: component ?? _frame,
+        ),
       ),
     ),
   );
@@ -70,5 +97,20 @@ void main() {
 
       expect(find.text('Framed'), findsOneWidget);
     });
+
+    testWidgets('a control in an example works', (tester) async {
+      await _pump(
+        tester,
+        testCatalog(
+          components: [_toggle],
+          version: protocolVersions.currentValue!,
+        ),
+        _toggle,
+      );
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    }, variant: protocolVersions);
   });
 }
